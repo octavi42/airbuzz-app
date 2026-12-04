@@ -12,6 +12,7 @@ func check(_ ok: Bool, _ what: String) {
 }
 
 // The guide starts on the steps, which work without the Shortcuts prompt field.
+check(SetupGuide.defaultMethod == .steps, "the guide opens on the steps")
 check(SetupGuide.Method.allCases.first == .steps, "steps is the first method")
 
 for app in SetupGuide.apps {

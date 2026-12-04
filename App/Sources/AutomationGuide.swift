@@ -8,7 +8,7 @@ struct AutomationGuide: View {
     @State private var app: String
     @State private var copied = false
 
-    init(method: SetupGuide.Method = .steps, app: String = SetupGuide.anyApp) {
+    init(method: SetupGuide.Method = SetupGuide.defaultMethod, app: String = SetupGuide.anyApp) {
         _method = State(initialValue: method)
         _app = State(initialValue: app)
     }

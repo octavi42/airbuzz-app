@@ -15,6 +15,9 @@ enum SetupGuide {
         }
     }
 
+    /// What the guide opens on.
+    static let defaultMethod = Method.steps
+
     static let anyApp = "Any app"
     static let apps = [anyApp, "Messages", "WhatsApp", "Telegram", "Signal", "Slack", "Mail", "Instagram", "Discord"]
 
