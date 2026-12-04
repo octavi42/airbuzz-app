@@ -4,88 +4,122 @@ import UIKit
 struct AutomationGuide: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var app = "Any app"
+    @State private var method: SetupGuide.Method
+    @State private var app: String
     @State private var copied = false
 
-    private let apps = ["Any app", "Messages", "WhatsApp", "Telegram", "Signal", "Slack", "Mail", "Instagram", "Discord"]
-
-    private var anyApp: Bool { app == "Any app" }
-
-    private var prompt: String {
-        let trigger = anyApp ? "any app" : app
-        return "When I get a notification from \(trigger), Buzz my Air with AirBuzz. Run immediately, without asking or notifying. Buzz my Air with AirBuzz is an action from the AirBuzz app, not a shortcut."
+    init(method: SetupGuide.Method = .steps, app: String = SetupGuide.anyApp) {
+        _method = State(initialValue: method)
+        _app = State(initialValue: app)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text("AirBuzz copies a ready prompt. In Shortcuts, paste it into Describe a shortcut. Do this once per app.")
+                    Picker("How", selection: $method) {
+                        ForEach(SetupGuide.Method.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Text(method == .steps
+                         ? "Make a Shortcuts automation that runs Buzz My Air. Do this once per app."
+                         : "AirBuzz copies a ready prompt. In Shortcuts, paste it into Describe a shortcut. Do this once per app.")
                         .foregroundStyle(.secondary)
 
                     HStack {
                         Text("App")
                         Spacer()
                         Picker("App", selection: $app) {
-                            ForEach(apps, id: \.self) { Text($0).tag($0) }
+                            ForEach(SetupGuide.apps, id: \.self) { Text($0).tag($0) }
                         }
                         .tint(.primary)
                     }
 
-                    Text(prompt)
-                        .font(.body)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 16))
-                        .textSelection(.enabled)
-
-                    DisclosureGroup("Set it up by hand") {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("1. Automation, then +, then Notification.")
-                            Text(anyApp ? "2. Select every app you want, and Run Immediately." : "2. Choose \(app) and Run Immediately.")
-                            Text("3. Add action, search AirBuzz, pick Buzz My Air (not Run Shortcut).")
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .tint(.primary)
+                    if method == .steps { steps } else { prompt }
                 }
                 .padding(24)
+                .animation(.easeOut(duration: 0.2), value: method)
             }
             .navigationTitle("Buzz on notifications")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .safeAreaInset(edge: .bottom) {
-                Button { copyAndOpen() } label: {
-                    Label(copied ? "Copied, paste it in Shortcuts" : "Copy prompt and open Shortcuts",
-                          systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(
-                            LinearGradient(colors: [Color.inkTop, Color.ink], startPoint: .top, endPoint: .bottom),
-                            in: .capsule)
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(PressableStyle(scale: 0.98))
-                .padding(.horizontal, 24)
-                .padding(.bottom, 8)
-                .animation(.easeOut(duration: 0.25), value: copied)
-            }
+            .safeAreaInset(edge: .bottom) { actionButton }
             .onChange(of: app) { copied = false }
+            .onChange(of: method) { copied = false }
         }
     }
 
-    private func copyAndOpen() {
-        UIPasteboard.general.string = prompt
-        copied = true
-        if let url = URL(string: "shortcuts://create-shortcut") { openURL(url) }
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(Array(SetupGuide.steps(for: app).enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text("\(index + 1)")
+                        .font(.footnote.weight(.semibold))
+                        .monospacedDigit()
+                        .frame(width: 26, height: 26)
+                        .background(.quaternary.opacity(0.5), in: .circle)
+                    Text(step)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(16)
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 16))
+    }
+
+    private var prompt: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(SetupGuide.prompt(for: app))
+                .font(.body)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 16))
+                .textSelection(.enabled)
+            Text("If that does not make the automation, use Step by step.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var actionLabel: (String, String) {
+        switch method {
+        case .steps: ("Open Shortcuts", "arrow.up.forward.app")
+        case .prompt: copied ? ("Copied, paste it in Shortcuts", "checkmark") : ("Copy prompt and open Shortcuts", "doc.on.doc")
+        }
+    }
+
+    private var actionButton: some View {
+        Button { act() } label: {
+            Label(actionLabel.0, systemImage: actionLabel.1)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .background(
+                    LinearGradient(colors: [Color.inkTop, Color.ink], startPoint: .top, endPoint: .bottom),
+                    in: .capsule)
+                .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
+                .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(PressableStyle(scale: 0.98))
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
+        .animation(.easeOut(duration: 0.25), value: copied)
+    }
+
+    private func act() {
+        switch method {
+        case .steps:
+            if let url = URL(string: "shortcuts://") { openURL(url) }
+        case .prompt:
+            UIPasteboard.general.string = SetupGuide.prompt(for: app)
+            copied = true
+            if let url = URL(string: "shortcuts://create-shortcut") { openURL(url) }
+        }
     }
 }

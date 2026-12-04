@@ -38,9 +38,9 @@ It briefly changes the band's haptic intensity setting, which makes the motor pu
 
 ## Set up notifications
 
-In the app, tap **Buzz on notifications**, pick an app, and tap **Copy prompt and open Shortcuts**. Paste the prompt into *Describe a shortcut*. Do this once per app.
+In the app, tap **Buzz on notifications** and pick an app. The guide lists the steps: in Shortcuts go to **Automation → + → Notification**, choose the app, set it to run immediately, and add the **Buzz My Air** action. Do this once per app.
 
-Or by hand: in Shortcuts go to **Automation → New → Notification**, choose the app, set it to run immediately, and add the **Buzz My Air** action.
+Or tap **With a prompt**, then **Copy prompt and open Shortcuts**, and paste the prompt into *Describe a shortcut*.
 
 ## Build from source
 
@@ -50,14 +50,14 @@ Needs macOS, Xcode with the iOS 27 SDK, CMake, Ninja and XcodeGen. Everything el
 bash scripts/check.sh
 ```
 
-That builds the C core for macOS and iOS, runs the fake-band loopback tests under AddressSanitizer and UBSan, generates the Xcode project and compiles the app. Then open `App/AirBuzz.xcodeproj`, set your signing team and run it on your iPhone.
+That builds the C core for macOS and iOS, runs the fake-band loopback tests under AddressSanitizer and UBSan and the Swift logic tests, generates the Xcode project and compiles the app. Then open `App/AirBuzz.xcodeproj`, set your signing team and run it on your iPhone.
 
 | Path | What's there |
 | --- | --- |
 | `App/` | SwiftUI app, CoreBluetooth transport, the App Intent |
 | `Core/` | C11 session wrapper over the Golden Gate stack, plus a fake band for tests |
 | `Vendor/golden-gate/` | Pinned Golden Gate core with mbedTLS 2.28 (Apache 2.0) |
-| `scripts/` | `check.sh` (the full gate) and `build-core.sh` |
+| `scripts/` | `check.sh` (the full gate), `build-core.sh` and `test-logic.sh` |
 
 ## Disclaimer
 

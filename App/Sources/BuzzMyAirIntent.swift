@@ -63,10 +63,10 @@ struct BuzzMyAirIntent: AppIntent {
 
     @Parameter(title: "Vibration") var mode: BuzzMode?
 
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let intensity = try await AirLink.shared.buzz(mode ?? .saved)
-        let strength = intensity == 2 ? "low" : "high"
-        return .result(dialog: "Air buzzed. Strength is now \(strength).")
+    /// No dialog: Shortcuts would show it as a banner on every notification that runs the automation.
+    func perform() async throws -> some IntentResult {
+        _ = try await AirLink.shared.buzz(mode ?? .saved)
+        return .result()
     }
 }
 
