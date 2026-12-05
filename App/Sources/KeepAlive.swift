@@ -21,12 +21,12 @@ final class KeepAlive {
             try session.setActive(true)
             if !wired {
                 engine.attach(player)
-                engine.connect(player, to: engine.mainMixerNode, format: format)
+                try engine.connectNode(player, to: engine.mainMixerNode, format: format)
                 wired = true
             }
             try engine.start()
             player.scheduleBuffer(silence, at: nil, options: .loops)
-            player.play()
+            try player.playAudio()
         } catch {
             AirLink.shared.log("Timer cannot stay awake in the background: \(error.localizedDescription)")
         }

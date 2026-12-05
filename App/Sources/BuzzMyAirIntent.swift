@@ -6,7 +6,6 @@ import CoreGraphics
 enum BuzzMode: String, AppEnum, CaseIterable {
     case quick
     case single
-    case same
     case split
     case double
 
@@ -19,7 +18,6 @@ enum BuzzMode: String, AppEnum, CaseIterable {
         switch self {
         case .quick: "Quick"
         case .single: "Flip"
-        case .same: "Same"
         case .split: "Split"
         case .double: "Double"
         }
@@ -29,7 +27,6 @@ enum BuzzMode: String, AppEnum, CaseIterable {
         switch self {
         case .quick: "Both values in one message"
         case .single: "One change that stays"
-        case .same: "The same value again"
         case .split: "Two messages, no gap"
         case .double: "Two messages, 0.8 s apart"
         }
@@ -40,7 +37,6 @@ enum BuzzMode: String, AppEnum, CaseIterable {
         switch self {
         case .quick: [(0, true), (5, true)]
         case .single: [(0, true)]
-        case .same: [(0, false)]
         case .split: [(0, true), (8, true)]
         case .double: [(0, true), (16, true)]
         }
@@ -50,7 +46,6 @@ enum BuzzMode: String, AppEnum, CaseIterable {
     static let caseDisplayRepresentations: [BuzzMode: DisplayRepresentation] = [
         .quick: DisplayRepresentation(title: "Quick", subtitle: "Both values in one message"),
         .single: DisplayRepresentation(title: "Flip", subtitle: "One change that stays"),
-        .same: DisplayRepresentation(title: "Same", subtitle: "The same value again"),
         .split: DisplayRepresentation(title: "Split", subtitle: "Two messages, no gap"),
         .double: DisplayRepresentation(title: "Double", subtitle: "Two messages, 0.8 s apart")
     ]

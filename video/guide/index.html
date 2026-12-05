@@ -1,0 +1,374 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"trigger","type":"enum","label":"Trigger","default":"Notification","options":[{"value":"Alarm","label":"Alarm"},{"value":"Email","label":"Email"},{"value":"Message","label":"Message"},{"value":"Notification","label":"Notification"},{"value":"Battery Level","label":"Battery Level"},{"value":"Sound Recognition","label":"Sound Recognition"}]},
+    {"id":"sentence","type":"string","label":"Trigger sentence","default":"When I receive a notification from"},
+    {"id":"pills","type":"string","label":"Picks (comma separated)","default":"Messages,WhatsApp"},
+    {"id":"joiner","type":"string","label":"Word between picks","default":"or"},
+    {"id":"filter","type":"string","label":"Filter (empty for none)","default":""},
+    {"id":"pickCaption","type":"string","label":"Caption for the pick step","default":"Pick your apps"},
+    {"id":"summary","type":"string","label":"Saved automation text","default":"When I get a notification from Messages or WhatsApp"},
+    {"id":"bannerApp","type":"string","label":"Banner title","default":"WhatsApp"},
+    {"id":"bannerText","type":"string","label":"Banner text","default":"Alex: Are you on your way?"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=588, height=1272" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg: #f2f2f7;
+        --card: #ffffff;
+        --label: #111111;
+        --muted: #8a8a8e;
+        --line: #e3e3e8;
+        --blue: #0a84ff;
+        --green: #34c759;
+        --ink: #111111;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 588px; height: 1272px; overflow: hidden; background: var(--bg); }
+      #root { position: relative; width: 100%; height: 100%; font-family: Inter, sans-serif; color: var(--label); overflow: hidden; }
+      .screen { position: absolute; inset: 0; background: var(--bg); }
+      .abs { position: absolute; }
+      .big { font-size: 60px; font-weight: 800; letter-spacing: -0.03em; left: 36px; top: 150px; }
+      .navtitle { font-size: 30px; font-weight: 700; top: 108px; left: 0; width: 100%; text-align: center; }
+      .back { font-size: 30px; font-weight: 500; color: var(--blue); left: 30px; top: 108px; }
+      .group { left: 28px; right: 28px; background: var(--card); border-radius: 30px; overflow: hidden; }
+      .row { height: 104px; display: flex; align-items: center; gap: 22px; padding: 0 26px; font-size: 32px; font-weight: 500; border-bottom: 2px solid var(--line); }
+      .row:last-child { border-bottom: none; }
+      .row .chev { margin-left: auto; color: #c4c4c7; font-size: 34px; }
+      .icon { width: 58px; height: 58px; border-radius: 15px; display: flex; align-items: center; justify-content: center; flex: none; }
+      .icon svg { width: 34px; height: 34px; fill: #fff; }
+      .pill { display: inline-block; padding: 4px 16px; border-radius: 14px; background: rgba(10,132,255,0.14); color: var(--blue); font-weight: 600; }
+      .glass { background: rgba(255,255,255,0.82); box-shadow: 0 8px 30px rgba(0,0,0,0.12), inset 0 0 0 2px rgba(255,255,255,0.9); }
+      .toggle { width: 96px; height: 58px; border-radius: 29px; background: var(--green); position: relative; flex: none; }
+      .knob { position: absolute; top: 4px; left: 42px; width: 50px; height: 50px; border-radius: 25px; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,0.2); }
+      #status { position: absolute; left: 0; top: 0; width: 100%; height: 90px; z-index: 50; }
+      #island { position: absolute; left: 204px; top: 20px; width: 180px; height: 52px; border-radius: 26px; background: #000; }
+      #clock { position: absolute; left: 62px; top: 30px; font-size: 28px; font-weight: 700; }
+      #caption { position: absolute; left: 0; width: 100%; top: 1168px; display: flex; justify-content: center; z-index: 60; }
+      #caption-box { position: relative; height: 72px; min-width: 360px; border-radius: 36px; background: rgba(17,17,17,0.9); }
+      .cap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 34px; color: #fff; font-size: 28px; font-weight: 600; white-space: nowrap; opacity: 0; }
+      #tap { position: absolute; left: 0; top: 0; width: 76px; height: 76px; z-index: 70; opacity: 0; }
+      #tap-dot { position: absolute; inset: 0; border-radius: 38px; background: rgba(17,17,17,0.22); border: 4px solid rgba(255,255,255,0.95); box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+      #tap-ring { position: absolute; inset: 0; border-radius: 38px; border: 5px solid rgba(17,17,17,0.35); opacity: 0; }
+      .sheet { position: absolute; left: 0; right: 0; top: 140px; bottom: 0; background: #fff; border-radius: 44px 44px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,0.12); }
+      .search { position: absolute; left: 28px; right: 28px; top: 40px; height: 74px; border-radius: 37px; background: #eeeef0; display: flex; align-items: center; padding: 0 28px; font-size: 30px; color: var(--muted); gap: 14px; }
+      .chip { position: absolute; top: 140px; height: 64px; border-radius: 32px; display: flex; align-items: center; justify-content: center; font-size: 27px; font-weight: 600; background: #eeeef0; color: var(--label); }
+      .trow { position: absolute; left: 28px; right: 28px; height: 100px; display: flex; align-items: center; gap: 22px; padding: 0 20px; font-size: 31px; font-weight: 500; border-radius: 24px; }
+      .card { position: absolute; left: 28px; right: 28px; background: #fff; border-radius: 30px; padding: 30px; }
+      .sentence { font-size: 33px; line-height: 1.55; font-weight: 500; }
+      .sentence .pill { margin: 0 2px; }
+      .plus { display: inline-flex; width: 46px; height: 46px; border-radius: 23px; background: rgba(10,132,255,0.14); color: var(--blue); align-items: center; justify-content: center; font-weight: 700; vertical-align: middle; }
+      #banner { position: absolute; left: 20px; right: 20px; top: 76px; height: 160px; background: rgba(250,250,252,0.98) !important; border-radius: 36px; display: flex; align-items: center; gap: 22px; padding: 0 26px; z-index: 40; opacity: 0; }
+      .ringfx { position: absolute; left: 194px; top: 690px; width: 200px; height: 200px; border-radius: 100px; border: 6px solid var(--ink); opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="14.5" data-width="588" data-height="1272">
+      <svg width="0" height="0" style="position:absolute">
+        <defs>
+          <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 4l-2.2-.6a7 7 0 00-.7-1.7l1.1-2-1.9-1.9-2 1.1a7 7 0 00-1.7-.7L13 2h-2l-.6 2.2a7 7 0 00-1.7.7l-2-1.1-1.9 1.9 1.1 2a7 7 0 00-.7 1.7L3 11v2l2.2.6c.2.6.4 1.2.7 1.7l-1.1 2 1.9 1.9 2-1.1c.5.3 1.1.5 1.7.7L11 22h2l.6-2.2c.6-.2 1.2-.4 1.7-.7l2 1.1 1.9-1.9-1.1-2c.3-.5.5-1.1.7-1.7L21 13z"/></symbol>
+          <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></symbol>
+          <symbol id="i-alarm" viewBox="0 0 24 24"><path d="M12 5a8 8 0 100 16 8 8 0 000-16zm1 8.4l3 1.8-.8 1.3L11 14V8h2zM3 6l4-3 1 1.3-4 3zm18 0l-1 1.3-4-3L17 3z"/></symbol>
+          <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3 5h18v14H3zm2 2v.5l7 4.5 7-4.5V7zm0 3v7h14v-7l-7 4.5z"/></symbol>
+          <symbol id="i-msg" viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.6 1.4 4.9 3.6 6.5L5 21l3.7-1.8c1 .3 2.1.4 3.3.4 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></symbol>
+          <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 2a2 2 0 012 2v.3A6.5 6.5 0 0118.5 11v4l2 2.5v1H3.5v-1l2-2.5v-4A6.5 6.5 0 0110 4.3V4a2 2 0 012-2zm-2.5 18h5a2.5 2.5 0 01-5 0z"/></symbol>
+          <symbol id="i-batt" viewBox="0 0 24 24"><path d="M2 8h17v8H2zm2 2v4h11v-4zm16 0h2v4h-2z"/></symbol>
+          <symbol id="i-ear" viewBox="0 0 24 24"><path d="M12 2a7 7 0 00-7 7h2a5 5 0 0110 0c0 2-1 3-2.2 4.1C13.6 14.2 12 15.6 12 18a2 2 0 01-4 0H6a4 4 0 008 0c0-1.4 1-2.3 2.1-3.4C17.5 13.3 19 11.8 19 9a7 7 0 00-7-7zm0 4a3 3 0 00-3 3h2a1 1 0 012 0c0 .8-.6 1.3-1.3 1.9l1.3 1.5c.9-.8 2-1.9 2-3.4a3 3 0 00-3-3z"/></symbol>
+          <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10h2v4H3zm4-3h2v10H7zm4-4h2v18h-2zm4 4h2v10h-2zm4 3h2v4h-2z"/></symbol>
+          <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2l2 6.5L20.5 11 14 13l-2 6.5L10 13l-6.5-2L10 8.5zM19 15l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/></symbol>
+        </defs>
+      </svg>
+
+      <div id="status"><div id="clock">9:41</div><div id="island"></div></div>
+
+      <!-- 1. Library -->
+      <div id="s-lib" data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow class="screen">
+        <div class="abs big">Shortcuts</div>
+        <div class="abs group" style="top: 260px">
+          <div class="row"><div class="icon" style="background:#5e5ce6"><svg><use href="#i-grid"/></svg></div>All Shortcuts<span class="chev">›</span></div>
+          <div class="row" id="lib-auto"><div class="icon" style="background:#30b0c7"><svg><use href="#i-gear"/></svg></div>Automation<span class="chev">›</span></div>
+          <div class="row"><div class="icon" style="background:#ff9f0a"><svg><use href="#i-spark"/></svg></div>Gallery<span class="chev">›</span></div>
+        </div>
+      </div>
+
+      <!-- 2. Automation list (empty, then saved) -->
+      <div id="s-auto" data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow class="screen">
+        <div class="abs back">‹ Library</div>
+        <div class="abs big">Automation</div>
+        <div id="auto-empty" class="abs" style="left:0;width:100%;top:560px;text-align:center;color:var(--muted);font-size:30px;font-weight:500">No automations yet</div>
+        <div id="auto-saved" class="abs group" style="top:270px;opacity:0">
+          <div class="row" style="height:auto;padding:26px;align-items:flex-start">
+            <div id="saved-icon" class="icon" style="background:#ff3b30"><svg><use href="#i-bell"/></svg></div>
+            <div style="flex:1">
+              <div id="saved-text" style="font-size:29px;font-weight:600;line-height:1.3">When I get a notification</div>
+              <div style="font-size:26px;color:var(--muted);margin-top:8px;display:flex;align-items:center;gap:10px">
+                <span class="icon" style="width:34px;height:34px;border-radius:9px;background:var(--ink)"><svg style="width:22px;height:22px"><use href="#i-wave"/></svg></span>Buzz My Air
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="plus" class="abs glass" style="left:242px;top:1040px;width:104px;height:104px;border-radius:52px;display:flex;align-items:center;justify-content:center;font-size:60px;font-weight:400;color:var(--label)">+</div>
+        <div class="ringfx" id="ring1"></div>
+        <div class="ringfx" id="ring2"></div>
+        <div id="buzz-label" class="abs" style="left:0;width:100%;top:920px;text-align:center;font-size:32px;font-weight:700;opacity:0">Your Air buzzes</div>
+        <div id="band" class="abs" style="left:244px;top:740px;width:100px;height:100px;border-radius:30px;background:var(--ink);opacity:0;display:flex;align-items:center;justify-content:center">
+          <div style="width:44px;height:58px;border-radius:14px;background:#2b2b2b;border:3px solid #444"></div>
+        </div>
+      </div>
+
+      <!-- 3. New shortcut editor -->
+      <div id="s-edit" data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow class="screen">
+        <div class="abs back" id="edit-back">‹</div>
+        <div class="abs navtitle" id="edit-title">New Shortcut</div>
+        <div id="edit-btn" class="abs glass" style="left:452px;top:94px;width:112px;height:66px;border-radius:33px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:600">Edit</div>
+        <div id="describe" class="card" style="top:210px;text-align:center;padding:50px 30px">
+          <div class="icon" style="margin:0 auto 20px;width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,#ff6b9a,#7a5cff)"><svg style="width:44px;height:44px"><use href="#i-spark"/></svg></div>
+          <div style="font-size:31px;font-weight:600">Describe a shortcut</div>
+          <div style="font-size:25px;color:var(--muted);margin-top:10px">Preparing support</div>
+        </div>
+        <div id="trig-card" class="card" style="top:200px;opacity:0">
+          <div style="display:flex;gap:22px;align-items:flex-start">
+            <div id="trig-icon" class="icon" style="background:#ff3b30"><svg><use href="#i-bell"/></svg></div>
+            <div class="sentence" id="sentence"></div>
+          </div>
+          <div id="filter-row" style="display:none;margin-top:22px;padding-top:22px;border-top:2px solid var(--line);font-size:30px;font-weight:500"></div>
+        </div>
+        <div id="act-card" class="card" style="top:560px;opacity:0;padding:0">
+          <div style="display:flex;align-items:center;gap:22px;padding:28px 30px">
+            <div class="icon" style="background:var(--ink)"><svg><use href="#i-wave"/></svg></div>
+            <div style="font-size:32px;font-weight:600">Buzz My Air</div>
+            <span class="pill" style="margin-left:auto;font-size:28px">Flip</span>
+          </div>
+          <div style="display:flex;align-items:center;padding:20px 30px 24px;border-top:2px solid var(--line)">
+            <div style="font-size:29px;font-weight:500">Show When Run</div>
+            <div class="toggle" id="toggle" style="margin-left:auto"><div class="knob" id="knob"></div></div>
+          </div>
+        </div>
+        <div id="act-search" class="abs glass" style="left:28px;right:28px;top:1040px;height:86px;border-radius:43px;display:flex;align-items:center;padding:0 32px;font-size:29px;color:var(--muted);opacity:0">Search for actions</div>
+      </div>
+
+      <!-- 4. Trigger sheet -->
+      <div id="s-sheet" data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow class="sheet">
+        <div class="search">⌕ <span>Search</span></div>
+        <div class="chip" id="chip-auto" style="left:28px;width:200px">Automation</div>
+        <div class="chip" style="left:242px;width:176px">Scripting</div>
+        <div class="chip" style="left:432px;width:128px">Controls</div>
+        <div id="trows">
+          <div class="trow" data-t="Alarm" style="top:236px"><div class="icon" style="background:#ff9f0a"><svg><use href="#i-alarm"/></svg></div>Alarm</div>
+          <div class="trow" data-t="Email" style="top:344px"><div class="icon" style="background:#0a84ff"><svg><use href="#i-mail"/></svg></div>Email</div>
+          <div class="trow" data-t="Message" style="top:452px"><div class="icon" style="background:#34c759"><svg><use href="#i-msg"/></svg></div>Message</div>
+          <div class="trow" data-t="Notification" style="top:560px"><div class="icon" style="background:#ff3b30"><svg><use href="#i-bell"/></svg></div>Notification</div>
+          <div class="trow" data-t="Battery Level" style="top:668px"><div class="icon" style="background:#30d158"><svg><use href="#i-batt"/></svg></div>Battery Level</div>
+          <div class="trow" data-t="Sound Recognition" style="top:776px"><div class="icon" style="background:#bf5af2"><svg><use href="#i-ear"/></svg></div>Sound Recognition</div>
+        </div>
+      </div>
+
+      <!-- 5. Action search sheet -->
+      <div id="s-actions" data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow class="sheet">
+        <div class="search" id="act-field">⌕ <span id="typed"></span></div>
+        <div id="act-result" class="trow" style="top:150px;opacity:0">
+          <div class="icon" style="background:var(--ink)"><svg><use href="#i-wave"/></svg></div>
+          <div><div style="font-size:31px;font-weight:600">Buzz My Air</div><div style="font-size:24px;color:var(--muted)">AirBuzz</div></div>
+        </div>
+      </div>
+
+      <div id="banner" class="glass" data-layout-allow-occlusion>
+        <div id="banner-icon" class="icon" style="width:72px;height:72px;border-radius:18px;background:#34c759"><svg style="width:42px;height:42px"><use href="#i-msg"/></svg></div>
+        <div><div id="banner-app" style="font-size:27px;font-weight:700">WhatsApp</div><div id="banner-text" style="font-size:26px;color:#333;margin-top:4px">Message</div></div>
+      </div>
+
+      <div id="caption"><div id="caption-box">
+        <div class="cap" id="c1">Tap Automation, then +</div>
+        <div class="cap" id="c2">Tap Edit</div>
+        <div class="cap" id="c3">Choose the trigger</div>
+        <div class="cap" id="c4">Pick your apps</div>
+        <div class="cap" id="c5">Add Buzz My Air</div>
+        <div class="cap" id="c6">Turn off Show When Run</div>
+        <div class="cap" id="c7">Done. It runs by itself</div>
+      </div></div>
+
+      <div id="tap"><div id="tap-ring"></div><div id="tap-dot"></div></div>
+    </div>
+
+    <script>
+      const v = (window.__hyperframes && window.__hyperframes.getVariables && window.__hyperframes.getVariables()) || {};
+      const trigger = v.trigger || "Notification";
+      const picks = (v.pills ?? "Messages,WhatsApp").split(",").map((s) => s.trim()).filter(Boolean);
+      const joiner = v.joiner ?? "or";
+      const icons = { Alarm: ["#ff9f0a", "i-alarm"], Email: ["#0a84ff", "i-mail"], Message: ["#34c759", "i-msg"], Notification: ["#ff3b30", "i-bell"], "Battery Level": ["#30d158", "i-batt"], "Sound Recognition": ["#bf5af2", "i-ear"] };
+      const [color, sym] = icons[trigger] || icons.Notification;
+      for (const id of ["trig-icon", "saved-icon", "banner-icon"]) {
+        const el = document.getElementById(id);
+        el.style.background = color;
+        el.querySelector("use").setAttribute("href", "#" + sym);
+      }
+
+      // The trigger sentence, its picks as pills that pop in one by one.
+      const sentence = document.getElementById("sentence");
+      sentence.append(document.createTextNode((v.sentence || "When I receive a notification from") + " "));
+      picks.forEach((p, i) => {
+        if (i > 0 && joiner) {
+          const j = document.createElement("span");
+          j.className = "pick-join";
+          j.textContent = " " + joiner + " ";
+          j.style.opacity = 0;
+          sentence.append(j);
+        }
+        const s = document.createElement("span");
+        s.className = "pill pick";
+        s.style.display = "inline-block";
+        s.textContent = p;
+        sentence.append(s);
+      });
+      if (trigger === "Notification" && !v.filter) {
+        const plus = document.createElement("span");
+        plus.className = "plus";
+        plus.textContent = "+";
+        sentence.append(" ", plus);
+      }
+      const filterRow = document.getElementById("filter-row");
+      if (v.filter) {
+        filterRow.style.display = "block";
+        filterRow.innerHTML = 'Title contains <span class="pill">' + v.filter + "</span>";
+      }
+      document.getElementById("saved-text").textContent = v.summary || "When I get a notification";
+      document.getElementById("banner-app").textContent = v.bannerApp || "WhatsApp";
+      document.getElementById("banner-text").textContent = v.bannerText || "New message";
+      document.getElementById("c4").textContent = v.pickCaption || "Pick your apps";
+      document.getElementById("c3").textContent = "Choose " + trigger;
+
+      // Typed search, one span per letter.
+      const typed = document.getElementById("typed");
+      const word = "Buzz My Air";
+      [...word].forEach((ch) => {
+        const s = document.createElement("span");
+        s.className = "letter";
+        s.textContent = ch;
+        s.style.color = "#111";
+        s.style.opacity = 0;
+        typed.append(s);
+      });
+
+      const rowEl = document.querySelector('.trow[data-t="' + trigger + '"]');
+      const rowY = 140 + rowEl.offsetTop + 50;
+
+      const tl = gsap.timeline({ paused: true });
+      const W = 588, H = 1272;
+      const ease = "power3.inOut";
+
+      gsap.set(["#s-auto", "#s-edit"], { x: W });
+      gsap.set(["#s-sheet", "#s-actions"], { y: H });
+
+      function tap(t, x, y) {
+        tl.to("#tap", { x: x - 38, y: y - 38, opacity: 1, duration: 0.32, ease: "power2.inOut" }, t - 0.34);
+        tl.to("#tap-dot", { scale: 0.78, duration: 0.08, ease: "power2.out" }, t);
+        tl.to("#tap-dot", { scale: 1, duration: 0.16, ease: "power2.out" }, t + 0.08);
+        tl.fromTo("#tap-ring", { scale: 0.7, opacity: 0.9 }, { scale: 1.9, opacity: 0, duration: 0.45, ease: "power2.out" }, t);
+      }
+      function caption(id, t0, t1) {
+        tl.fromTo(id, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.2, ease: "power2.out" }, t0);
+        tl.to(id, { opacity: 0, duration: 0.15 }, t1 - 0.15);
+      }
+      function pushIn(inSel, outSel, t) {
+        tl.to(inSel, { x: 0, duration: 0.45, ease }, t);
+        if (outSel) tl.to(outSel, { x: -W * 0.3, duration: 0.45, ease }, t);
+      }
+
+      tl.set("#tap", { x: 400, y: 900, opacity: 0 }, 0);
+
+      // Library > Automation > +
+      caption("#c1", 0.2, 2.3);
+      tap(0.8, 290, 416);
+      tl.to("#lib-auto", { backgroundColor: "#e5e5ea", duration: 0.08 }, 0.8);
+      pushIn("#s-auto", "#s-lib", 0.95);
+      tap(1.85, 294, 1092);
+      tl.to("#plus", { scale: 0.9, duration: 0.08 }, 1.85).to("#plus", { scale: 1, duration: 0.15 }, 1.93);
+
+      // New shortcut opens on Describe a shortcut; tap Edit
+      pushIn("#s-edit", "#s-auto", 2.05);
+      caption("#c2", 2.4, 3.35);
+      tap(2.95, 508, 127);
+      tl.to("#edit-btn", { scale: 0.92, duration: 0.08 }, 2.95).to("#edit-btn", { scale: 1, duration: 0.15 }, 3.03);
+
+      // Sheet: Automation tab, choose the trigger
+      tl.to("#s-sheet", { y: 0, duration: 0.5, ease: "power3.out" }, 3.15);
+      tl.set("#trows", { opacity: 0.25 }, 3.15);
+      caption("#c3", 3.4, 5.15);
+      tap(3.95, 128, 312);
+      tl.to("#chip-auto", { backgroundColor: "#111111", color: "#ffffff", duration: 0.15 }, 3.95);
+      tl.to("#trows", { opacity: 1, duration: 0.25 }, 4.0);
+      tap(4.75, 220, rowY);
+      tl.to(rowEl, { backgroundColor: "#ececf0", duration: 0.1 }, 4.75);
+      tl.to("#s-sheet", { y: H, duration: 0.45, ease: "power3.in" }, 4.95);
+      tl.set("#describe", { opacity: 0 }, 5.1);
+      tl.fromTo("#trig-card", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 5.15);
+
+      // Pick: each pill pops in
+      caption("#c4", 5.3, 7.9);
+      const pickEls = [...document.querySelectorAll(".pick")];
+      const joinEls = [...document.querySelectorAll(".pick-join")];
+      gsap.set(pickEls, { opacity: 0, scale: 0.6 });
+      pickEls.forEach((el, i) => {
+        const t = 5.75 + i * 0.6;
+        const r = el.getBoundingClientRect();
+        tap(t, r.left + r.width / 2, r.top + r.height / 2 + 30);
+        if (joinEls[i - 1]) tl.to(joinEls[i - 1], { opacity: 1, duration: 0.15 }, t);
+        tl.to(el, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2.4)" }, t + 0.05);
+      });
+      if (v.filter) {
+        const t = 5.75 + picks.length * 0.6;
+        tl.fromTo("#filter-row", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, t);
+      } else {
+        gsap.set("#filter-row", { opacity: 1 });
+      }
+
+      // Add Buzz My Air
+      tl.fromTo("#act-search", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 7.55);
+      caption("#c5", 7.95, 9.6);
+      tap(8.05, 294, 1083);
+      tl.to("#s-actions", { y: 0, duration: 0.45, ease: "power3.out" }, 8.15);
+      document.querySelectorAll(".letter").forEach((el, i) => tl.set(el, { opacity: 1 }, 8.6 + i * 0.045));
+      tl.fromTo("#act-result", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.25 }, 9.05);
+      tap(9.3, 260, 340);
+      tl.to("#act-result", { backgroundColor: "#ececf0", duration: 0.1 }, 9.3);
+      tl.to("#s-actions", { y: H, duration: 0.4, ease: "power3.in" }, 9.4);
+      tl.to("#act-search", { opacity: 0, duration: 0.2 }, 9.45);
+      const cardH = document.getElementById("trig-card").offsetHeight;
+      tl.set("#act-card", { top: 200 + cardH + 28 }, 0);
+      tl.fromTo("#act-card", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 9.6);
+
+      // Show When Run off
+      caption("#c6", 9.6, 10.75);
+      const tg = document.getElementById("toggle").getBoundingClientRect();
+      tap(10.15, 430 + 48, 200 + cardH + 28 + 150 + 29);
+      tl.to("#knob", { x: -38, duration: 0.22, ease: "power2.out" }, 10.15);
+      tl.to("#toggle", { backgroundColor: "#d1d1d6", duration: 0.22 }, 10.15);
+
+      // Back: saved, then a notification buzzes the band
+      tap(10.75, 46, 128);
+      tl.to("#s-edit", { x: W, duration: 0.45, ease }, 10.85);
+      tl.to("#s-auto", { x: 0, duration: 0.45, ease }, 10.85);
+      tl.set("#auto-empty", { opacity: 0 }, 10.85);
+      tl.set("#plus", { opacity: 0 }, 10.85);
+      tl.fromTo("#auto-saved", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 11.1);
+      tl.to("#tap", { opacity: 0, duration: 0.2 }, 11.05);
+      caption("#c7", 11.0, 14.5);
+      tl.to(["#s-auto .big", "#s-auto .back"], { opacity: 0, duration: 0.2 }, 11.45);
+      tl.fromTo("#banner", { opacity: 0, y: -60 }, { opacity: 1, y: 0, duration: 0.4, ease: "back.out(1.4)" }, 11.5);
+      tl.fromTo("#band", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.3 }, 11.6);
+      tl.to("#band", { x: -6, duration: 0.05, yoyo: true, repeat: 7, ease: "none" }, 11.95);
+      tl.fromTo("#ring1", { opacity: 0.7, scale: 0.5 }, { opacity: 0, scale: 1.5, duration: 0.7, ease: "power2.out" }, 11.95);
+      tl.fromTo("#ring2", { opacity: 0.7, scale: 0.5 }, { opacity: 0, scale: 1.5, duration: 0.7, ease: "power2.out" }, 12.25);
+      tl.fromTo("#buzz-label", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3 }, 12.0);
+      tl.to({}, { duration: 0.01 }, 14.49);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

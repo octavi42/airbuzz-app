@@ -72,7 +72,6 @@ final class AirLink: NSObject, @unchecked Sendable {
         switch mode {
         case .quick: try await perform(.tap)
         case .single: try await perform(.pulse)
-        case .same: try await perform(.same)
         case .split: try await perform(.split)
         case .double: try await perform(.double)
         }

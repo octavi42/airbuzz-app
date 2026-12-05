@@ -15,23 +15,40 @@ func check(_ ok: Bool, _ what: String) {
 check(SetupGuide.defaultMethod == .steps, "the guide opens on the steps")
 check(SetupGuide.Method.allCases.first == .steps, "steps is the first method")
 
-for app in SetupGuide.apps {
-    let steps = SetupGuide.steps(for: app)
-    let text = steps.joined(separator: " ")
-    check(steps.count >= 3 && steps.count <= 5, "\(app): 3 to 5 steps")
-    check(text.contains("Automation"), "\(app): names the Automation tab")
-    check(text.contains("Notification"), "\(app): names the Notification trigger")
-    check(text.contains("Run Immediately"), "\(app): names Run Immediately")
-    check(text.contains("Buzz My Air"), "\(app): names the Buzz My Air action")
-    check(!text.contains("\u{2014}"), "\(app): no em dash in steps")
-    check(!SetupGuide.prompt(for: app).contains("\u{2014}"), "\(app): no em dash in prompt")
+for kind in SetupGuide.Kind.allCases {
+    for picks in [kind.defaultPicks, [], ["Mom"], ["Slack", "Signal", "Mail"]] {
+        let steps = SetupGuide.steps(for: kind, picks: picks)
+        let text = steps.joined(separator: " ")
+        let prompt = SetupGuide.prompt(for: kind, picks: picks)
+        let name = "\(kind.rawValue) \(picks)"
+        check(steps.count >= 4 && steps.count <= 6, "\(name): 4 to 6 steps")
+        check(text.contains("Automation"), "\(name): names Automation")
+        check(text.contains("Tap Edit"), "\(name): says to tap Edit (iOS 27 opens Describe a shortcut first)")
+        check(text.contains(kind.trigger), "\(name): names the \(kind.trigger) trigger")
+        check(text.contains("Buzz My Air"), "\(name): names the Buzz My Air action")
+        check(text.contains("Show When Run"), "\(name): says to turn off Show When Run")
+        check(!text.contains("Run Immediately"), "\(name): no Run Immediately (gone in iOS 27)")
+        check(prompt.contains("Buzz My Air") && prompt.contains("AirBuzz"), "\(name): prompt names the action")
+        check(!(text + prompt).contains("\u{2014}"), "\(name): no em dash")
+        if case .several(let options) = kind.pick, picks == kind.defaultPicks {
+            check(picks.allSatisfy(options.contains), "\(name): default picks are offered choices")
+            check(picks.allSatisfy(text.contains), "\(name): steps name every pick")
+        }
+    }
+    check(!kind.title.isEmpty && !kind.summary.isEmpty && !kind.symbol.isEmpty, "\(kind.rawValue): has title, summary, symbol")
 }
 
-check(SetupGuide.steps(for: "WhatsApp").joined().contains("WhatsApp"), "steps name the chosen app")
-check(!SetupGuide.steps(for: SetupGuide.anyApp).joined().contains(SetupGuide.anyApp), "any app: steps do not say 'Any app'")
-check(SetupGuide.prompt(for: "Slack").contains("notification from Slack"), "prompt names the chosen app")
-check(SetupGuide.prompt(for: SetupGuide.anyApp).contains("notification from any app"), "prompt covers any app")
-check(SetupGuide.apps.first == SetupGuide.anyApp, "Any app is the first choice")
+check(SetupGuide.Kind.allCases.first == .notifications, "notifications come first")
+check(SetupGuide.steps(for: .notifications, picks: ["WhatsApp", "Slack", "Mail"]).joined(separator: " ")
+      .contains("choose WhatsApp. Tap + to add Slack and Mail."), "notifications: first app, then + for the rest")
+check(SetupGuide.prompt(for: .notifications, picks: ["Slack", "Mail"]).contains("notification from Slack or Mail"), "prompt joins apps with or")
+check(SetupGuide.prompt(for: .notifications, picks: []).contains("notification from any app"), "prompt covers any app")
+check(SetupGuide.steps(for: .calls, picks: ["Mom"]).joined().contains("Title contains Mom"), "calls: filter on the caller name")
+check(!SetupGuide.steps(for: .calls, picks: ["  "]).joined().contains("Add Filter"), "calls: blank caller means anyone")
+check(SetupGuide.steps(for: .messages, picks: ["Mom"]).joined().contains("Sender and choose Mom"), "messages: picks the sender")
+check(SetupGuide.steps(for: .sounds, picks: ["Doorbell"]).first?.contains("Sound Recognition") == true, "sounds: Settings step first")
+check(SetupGuide.and(["A", "B", "C"]) == "A, B and C", "and-list")
+check(!BuzzMode.allCases.map(\.rawValue).contains("same"), "Same mode is gone (it never buzzed)")
 
 // A dialog would show as a banner on every notification that runs the automation.
 let result: Any = try await BuzzMyAirIntent().perform()
