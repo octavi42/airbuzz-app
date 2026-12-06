@@ -9,6 +9,8 @@ struct AutomationGuide: View {
     @State private var method: SetupGuide.Method
     @State private var picks: [SetupGuide.Kind: [String]]
     @State private var copied = false
+    @State private var showVideo = false
+    @State private var showPicks = false
 
     init(kind: SetupGuide.Kind = .notifications, method: SetupGuide.Method = SetupGuide.defaultMethod) {
         _kind = State(initialValue: kind)
@@ -25,15 +27,11 @@ struct AutomationGuide: View {
                     KindPicker(kind: $kind)
                         .padding(.horizontal, -24)
 
-                    VStack(spacing: 14) {
-                        GuideVideo(name: kind.video)
-                        Text(kind.summary)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: 300)
-                    }
-                    .frame(maxWidth: .infinity)
+                    Text(kind.summary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
 
                     pickSection
 
@@ -52,6 +50,14 @@ struct AutomationGuide: View {
             .navigationTitle("Buzz on your Air")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        withAnimation(.snappy(duration: 0.28, extraBounce: 0.05)) { showVideo = true }
+                    } label: {
+                        Image(systemName: "info.circle")
+                    }
+                    .accessibilityLabel("How it looks")
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .safeAreaInset(edge: .bottom) { actionButton }
@@ -59,13 +65,43 @@ struct AutomationGuide: View {
             .onChange(of: method) { copied = false }
             .onChange(of: picks) { copied = false }
         }
+        .overlay { videoOverlay }
+    }
+
+    /// The tutorial video over a faded background, closed with the x or a tap outside.
+    /// It stays mounted so opening it only animates, with no player to set up mid-animation.
+    private var videoOverlay: some View {
+        ZStack {
+            Color.black.opacity(showVideo ? 0.55 : 0)
+                .ignoresSafeArea()
+                .onTapGesture { closeVideo() }
+            GuideVideo(name: SetupGuide.video, width: 270)
+                .overlay(alignment: .topTrailing) {
+                    Button { closeVideo() } label: {
+                        Image(systemName: "xmark")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 36)
+                            .background(.white.opacity(0.18), in: .circle)
+                    }
+                    .accessibilityLabel("Close")
+                    .offset(x: 44, y: -8)
+                }
+                .scaleEffect(showVideo ? 1 : 0.88)
+                .opacity(showVideo ? 1 : 0)
+        }
+        .allowsHitTesting(showVideo)
+        .accessibilityHidden(!showVideo)
+    }
+
+    private func closeVideo() {
+        withAnimation(.snappy(duration: 0.22)) { showVideo = false }
     }
 
     @ViewBuilder private var pickSection: some View {
         switch kind.pick {
         case .several(let options):
-            VStack(alignment: .leading, spacing: 10) {
-                sectionTitle(kind == .sounds ? "Sounds" : "Apps")
+            GuideSection(title: kind == .sounds ? "Sounds" : "Apps", detail: picksSummary, open: $showPicks) {
                 FlowLayout(spacing: 8) {
                     ForEach(options, id: \.self) { option in
                         GuideChip(title: option, selected: chosen.contains(option)) { toggle(option) }
@@ -89,6 +125,14 @@ struct AutomationGuide: View {
             }
         case .none:
             EmptyView()
+        }
+    }
+
+    private var picksSummary: String {
+        switch chosen.count {
+        case 0: "None"
+        case 1...2: chosen.joined(separator: ", ")
+        default: "\(chosen.prefix(2).joined(separator: ", ")) +\(chosen.count - 2)"
         }
     }
 
@@ -135,7 +179,7 @@ struct AutomationGuide: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 16))
                 .textSelection(.enabled)
-            Text("Paste it into Describe a shortcut. If that does not make the automation, use Step by step.")
+            Text("Shortcuts opens Describe a shortcut with this filled in. If the box is empty, paste it, it is on your clipboard. If that does not make the automation, use Step by step.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -143,8 +187,8 @@ struct AutomationGuide: View {
 
     private var actionLabel: (String, String) {
         switch method {
-        case .steps: kind == .sounds ? ("Open Sound Recognition", "ear") : ("Open Shortcuts", "arrow.up.forward.app")
-        case .prompt: copied ? ("Copied, paste it in Shortcuts", "checkmark") : ("Copy prompt and open Shortcuts", "doc.on.doc")
+        case .steps: kind == .sounds ? ("Open Sound Recognition", "ear") : ("Open Automations", "arrow.up.forward.app")
+        case .prompt: copied ? ("Opened in Shortcuts", "checkmark") : ("Make it in Shortcuts", "wand.and.stars")
         }
     }
 
@@ -171,12 +215,12 @@ struct AutomationGuide: View {
     private func act() {
         switch method {
         case .steps:
-            let target = kind == .sounds ? "App-prefs:ACCESSIBILITY&path=SOUND_RECOGNITION" : "shortcuts://"
+            let target = kind == .sounds ? "App-prefs:ACCESSIBILITY&path=SOUND_RECOGNITION" : "shortcuts://automations"
             if let url = URL(string: target) { openURL(url) }
         case .prompt:
             UIPasteboard.general.string = SetupGuide.prompt(for: kind, picks: chosen)
             copied = true
-            if let url = URL(string: "shortcuts://create-shortcut") { openURL(url) }
+            if let url = SetupGuide.promptURL(SetupGuide.prompt(for: kind, picks: chosen)) { openURL(url) }
         }
     }
 }

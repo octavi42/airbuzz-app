@@ -11,9 +11,12 @@ func check(_ ok: Bool, _ what: String) {
     }
 }
 
-// The guide starts on the steps, which work without the Shortcuts prompt field.
-check(SetupGuide.defaultMethod == .steps, "the guide opens on the steps")
-check(SetupGuide.Method.allCases.first == .steps, "steps is the first method")
+// The guide starts on the prompt, which Shortcuts turns into the automation.
+check(SetupGuide.defaultMethod == .prompt, "the guide opens on the prompt")
+check(SetupGuide.Method.allCases.first == .prompt, "the prompt is the first method")
+let promptURL = SetupGuide.promptURL("When I get a message, run Buzz My Air & more")
+check(promptURL?.scheme == "shortcuts" && promptURL?.host == "create-shortcut", "the prompt opens Describe a shortcut")
+check(URLComponents(url: promptURL!, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "When I get a message, run Buzz My Air & more", "the prompt survives the URL")
 
 for kind in SetupGuide.Kind.allCases {
     for picks in [kind.defaultPicks, [], ["Mom"], ["Slack", "Signal", "Mail"]] {
@@ -47,6 +50,8 @@ check(SetupGuide.steps(for: .calls, picks: ["Mom"]).joined().contains("Title con
 check(!SetupGuide.steps(for: .calls, picks: ["  "]).joined().contains("Add Filter"), "calls: blank caller means anyone")
 check(SetupGuide.steps(for: .messages, picks: ["Mom"]).joined().contains("Sender and choose Mom"), "messages: picks the sender")
 check(SetupGuide.steps(for: .sounds, picks: ["Doorbell"]).first?.contains("Sound Recognition") == true, "sounds: Settings step first")
+check(!SetupGuide.steps(for: .sounds, picks: ["Doorbell"]).contains { $0.contains("Open Automations") }, "sounds: no step names a button that is not there")
+check(SetupGuide.steps(for: .calls, picks: []).first?.contains("Open Automations below") == true, "calls: first step names the button")
 check(SetupGuide.and(["A", "B", "C"]) == "A, B and C", "and-list")
 check(!BuzzMode.allCases.map(\.rawValue).contains("same"), "Same mode is gone (it never buzzed)")
 

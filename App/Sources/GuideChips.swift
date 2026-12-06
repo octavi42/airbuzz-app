@@ -73,14 +73,50 @@ struct GuideChip: View {
     }
 }
 
-/// The row of events to buzz on: one card per kind, the chosen one filled with ink.
+/// A titled section that folds away: tap the header to show or hide what is inside.
+struct GuideSection<Content: View>: View {
+    let title: String
+    let detail: String?
+    @Binding var open: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                withAnimation(.easeOut(duration: 0.22)) { open.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    if let detail, !open {
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(open ? 0 : -90))
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? "Shown" : "Hidden")
+
+            if open {
+                content.transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .clipped()
+    }
+}
+
+/// The row of events to buzz on: icons only, the chosen one filled with ink and named under its icon.
 struct KindPicker: View {
     @Binding var kind: SetupGuide.Kind
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 10) {
                     ForEach(SetupGuide.Kind.allCases) { item in
                         card(item).id(item)
                     }
@@ -96,22 +132,34 @@ struct KindPicker: View {
     private func card(_ item: SetupGuide.Kind) -> some View {
         let selected = item == kind
         return Button {
-            withAnimation(.easeOut(duration: 0.2)) { kind = item }
+            withAnimation(.snappy(duration: 0.3)) { kind = item }
         } label: {
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 Image(systemName: item.symbol)
                     .font(.title3)
-                    .frame(height: 24)
-                Text(item.title)
-                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(selected ? Color.white : Color.primary)
+                    .frame(width: 56, height: 56)
+                    .background(
+                        selected
+                            ? AnyShapeStyle(LinearGradient(colors: [Color.inkTop, Color.ink], startPoint: .top, endPoint: .bottom))
+                            : AnyShapeStyle(.quaternary.opacity(0.5)),
+                        in: .rect(cornerRadius: 18))
+                    .scaleEffect(selected ? 1 : 0.92)
+                ZStack {
+                    if selected {
+                        Text(item.title)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .offset(y: -6)),
+                                removal: .opacity))
+                    }
+                }
+                .frame(height: 16)
             }
-            .foregroundStyle(selected ? Color.white : Color.primary)
-            .frame(width: 84, height: 74)
-            .background(
-                selected
-                    ? AnyShapeStyle(LinearGradient(colors: [Color.inkTop, Color.ink], startPoint: .top, endPoint: .bottom))
-                    : AnyShapeStyle(.quaternary.opacity(0.5)),
-                in: .rect(cornerRadius: 18))
+            .frame(minWidth: 56)
+            .contentShape(.rect)
         }
         .buttonStyle(PressableStyle(scale: 0.95))
         .accessibilityLabel(item.title)

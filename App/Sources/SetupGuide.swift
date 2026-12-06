@@ -3,10 +3,10 @@ import Foundation
 /// The words of the automation setup guide, kept apart from the view so they can be tested on a Mac.
 /// Every step matches the iOS 27 Shortcuts app: Library > Automation > +, Edit, the Automation tab, a trigger.
 enum SetupGuide {
-    /// Two ways to make the automation. Steps come first: they need nothing but the Shortcuts app.
+    /// Two ways to make the automation. The prompt comes first: Shortcuts builds it from one sentence.
     enum Method: String, CaseIterable, Identifiable {
-        case steps
         case prompt
+        case steps
 
         var id: String { rawValue }
 
@@ -19,7 +19,7 @@ enum SetupGuide {
     }
 
     /// What the guide opens on.
-    static let defaultMethod = Method.steps
+    static let defaultMethod = Method.prompt
 
     /// What the user picks for an automation.
     enum Pick: Equatable {
@@ -95,9 +95,6 @@ enum SetupGuide {
             }
         }
 
-        /// The bundled tutorial video, an MP4 in the app's resources.
-        var video: String { "guide-\(rawValue)" }
-
         /// What is selected before the user changes anything.
         var defaultPicks: [String] {
             switch self {
@@ -118,9 +115,12 @@ enum SetupGuide {
         let picks = clean(picks)
         var steps: [String] = []
         if kind == .sounds {
-            steps.append("In Settings, turn on Accessibility > Sound Recognition and the sounds you want.")
+            // The button under the steps opens Sound Recognition for this kind, so Shortcuts is opened by hand.
+            steps.append("Tap Open Sound Recognition below. Turn it on and choose the sounds you want.")
+            steps.append("Open Shortcuts, tap Automation in the Library list, then tap +.")
+        } else {
+            steps.append("Tap Open Automations below, then tap + at the bottom.")
         }
-        steps.append("Open Shortcuts, tap Automation in the Library list, then tap +.")
         steps.append("Tap Edit at the top right, tap the Automation tab and choose \(kind.trigger).")
         steps.append(configure(kind, picks: picks))
         steps.append("Search Buzz My Air, add it and pick a vibration. Turn off Show When Run.")
@@ -153,6 +153,16 @@ enum SetupGuide {
     }
 
     /// Text to paste into Describe a shortcut, which builds the automation from a sentence.
+    /// The bundled tutorial video, the same for every kind.
+    static let video = "guide"
+
+    /// Opens Describe a shortcut in Shortcuts with the prompt as text, so it can be filled in where iOS supports it.
+    static func promptURL(_ prompt: String) -> URL? {
+        var parts = URLComponents(string: "shortcuts://create-shortcut")
+        parts?.queryItems = [URLQueryItem(name: "text", value: prompt)]
+        return parts?.url
+    }
+
     static func prompt(for kind: Kind, picks: [String]) -> String {
         let picks = clean(picks)
         let when: String = switch kind {
