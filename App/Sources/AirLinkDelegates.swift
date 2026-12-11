@@ -39,6 +39,7 @@ extension AirLink: CBCentralManagerDelegate, CBPeripheralDelegate {
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard active != nil, peripheral == nil else { return }
         connect(band)
+        awaitLink() // A connect never times out by itself: the band may have just left.
     }
 
     func centralManager(_ central: CBCentralManager, didConnect band: CBPeripheral) {

@@ -189,7 +189,7 @@ final class AirLink: NSObject, @unchecked Sendable {
         scanDeadline?.cancel()
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.active?.id == id, !self.linkReady else { return }
-            self.finish(.failure(AirFailure.notFound))
+            self.finish(.failure(AirFailure.linkTimeout(connected: self.peripheral?.state == .connected)))
         }
         scanDeadline = timeout
         queue.asyncAfter(deadline: .now() + 15, execute: timeout)

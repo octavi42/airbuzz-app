@@ -71,6 +71,8 @@ check(await buzzThrows(.notFound) == false, "Buzz My Air stays quiet when no ban
 check(await buzzThrows(AirFailure(message: "The band disconnected.", kind: .unreachable)) == false, "quiet when the band drops before the session")
 check(await buzzThrows(AirFailure(message: "Turn on Bluetooth to reach your Fitbit Air.")), "Bluetooth off is still an error")
 check(await buzzThrows(AirFailure(message: "Band did not answer")), "a band that is connected but silent is still an error")
+check(await buzzThrows(.linkTimeout(connected: false)) == false, "quiet when the band never connects")
+check(await buzzThrows(.linkTimeout(connected: true)), "a band that connects and then stalls is still an error")
 check(AirFailure(message: "x").kind == .other, "failures are loud unless marked unreachable")
 
 // The shared Activity log names the build and the phone, then the lines in order.
