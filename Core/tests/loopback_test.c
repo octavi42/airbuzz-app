@@ -11,7 +11,7 @@ typedef struct {
     int transport, result, intensity, done_count, refused;
     size_t packet_size, sent, received;
     double handoff_time, done_time;
-    char message[160];
+    char message[160], diagnosis[160];
 } TestContext;
 
 typedef struct {
@@ -47,6 +47,7 @@ static void test_log(void* raw, const char* line) {
         context->handoff_time = now_seconds();
     }
     if (strstr(line, "Handoff identity refused")) ++context->refused;
+    if (strstr(line, "Handshake failed")) snprintf(context->diagnosis, sizeof(context->diagnosis), "%s", line);
     fprintf(stderr, "core: %s\n", line);
     pthread_mutex_unlock(&context->mutex);
 }
@@ -83,10 +84,10 @@ static pid_t spawn_band(const char* executable, BandConfig config,
     if (!child) {
         close(transport[0]); close(control[0]);
         char settings[160];
-        snprintf(settings, sizeof(settings), "%d,%zu,%d,%d,%d,%d,%d,%d,%d,%d", config.intensity,
+        snprintf(settings, sizeof(settings), "%d,%zu,%d,%d,%d,%d,%d,%d,%d,%d,%d", config.intensity,
             config.packet_size, config.bad_identity, config.drop_after_post,
             config.partial_post, config.ignore_first, config.ack_only,
-            config.restore_deadline, transport[1], control[1]);
+            config.restore_deadline, config.mute_tls, transport[1], control[1]);
         execl(executable, executable, "--band", settings, (char*)NULL);
         _exit(127);
     }
@@ -108,7 +109,7 @@ static void run_case(const char* executable, const char* name, BandConfig config
     unsigned operation_ms = (config.drop_after_post || config.restore_deadline) ? 4000 : 22000;
     unsigned handoff_ms = (config.drop_after_post || config.restore_deadline) ? 1000 : 6000;
     AB_Session_SetTimeouts(session, operation_ms, handoff_ms,
-                           config.drop_after_post ? 500 : 3000);
+                           config.drop_after_post ? 500 : 3000, 6000);
     double start = now_seconds();
     assert(AB_Session_Start(session, operation) == AB_OK);
     assert(AB_Session_Start(session, operation) < 0);
@@ -187,6 +188,11 @@ static void run_case(const char* executable, const char* name, BandConfig config
         assert(seen.links >= 3 && seen.sessions == 1);
         assert(seen.first_read - start >= 5.9 && seen.first_read - start < 9);
     }
+    if (config.bad_identity) {
+        assert(context.result == AB_ERR_TLS);
+        assert(!strcmp(context.message, "Secure session with the band failed"));
+        assert(strstr(context.diagnosis, "link opened, TLS error "));
+    }
     if (config.ack_only) {
         assert(context.result == AB_ERR_TIMEOUT);
         assert(!strcmp(context.message, "Band request timed out"));
@@ -236,6 +242,8 @@ static void run_case(const char* executable, const char* name, BandConfig config
     pthread_mutex_destroy(&context.mutex);
     fprintf(stderr, "PASS %s\n", name);
 }
+
+#include "handshake_cases.c"
 
 static void test_already_lost(size_t packet_size, bool abort_before_start) {
     int transport[2];
@@ -287,7 +295,7 @@ static void test_destroy(const char* executable, size_t packet_size) {
     AB_Session* session = AB_Session_Create(test_send, test_done, test_log,
                                            &context, config.packet_size);
     assert(session);
-    AB_Session_SetTimeouts(session, 12000, 5000, 3000);
+    AB_Session_SetTimeouts(session, 12000, 5000, 3000, 6000);
     assert(AB_Session_Start(session, AB_OP_DOUBLE) == AB_OK);
     double started = now_seconds();
     bool post_seen = false;
@@ -322,11 +330,11 @@ static void test_destroy(const char* executable, size_t packet_size) {
 int main(int argc, char** argv) {
     if (argc == 3 && !strcmp(argv[1], "--band")) {
         BandConfig config = {0};
-        int bad, drop, partial, ignore, ack, restore, transport, control;
-        assert(sscanf(argv[2], "%d,%zu,%d,%d,%d,%d,%d,%d,%d,%d", &config.intensity,
-            &config.packet_size, &bad, &drop, &partial, &ignore, &ack, &restore,
-            &transport, &control) == 10);
-        config.ignore_first = ignore; config.ack_only = ack; config.restore_deadline = restore;
+        int bad, drop, partial, ignore, ack, restore, mute, transport, control;
+        assert(sscanf(argv[2], "%d,%zu,%d,%d,%d,%d,%d,%d,%d,%d,%d", &config.intensity,
+            &config.packet_size, &bad, &drop, &partial, &ignore, &ack, &restore, &mute,
+            &transport, &control) == 11);
+        config.ignore_first = ignore; config.ack_only = ack; config.restore_deadline = restore; config.mute_tls = mute;
         config.bad_identity = bad; config.drop_after_post = drop; config.partial_post = partial;
         fake_band_run(config, transport, control);
         return 0;
@@ -365,6 +373,7 @@ int main(int argc, char** argv) {
         run_case(argv[0], "restore at deadline", config, AB_OP_TAP, false);
         config.restore_deadline = config.partial_post = false; config.abort_after_post = true;
         run_case(argv[0], "abort during double", config, AB_OP_DOUBLE, false);
+        run_handshake_cases(argv[0], config.packet_size);
         test_destroy(argv[0], config.packet_size);
         test_already_lost(config.packet_size, false);
         test_already_lost(config.packet_size, true);

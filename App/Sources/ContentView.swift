@@ -293,7 +293,13 @@ private struct ActivityLog: View {
             }
             .navigationTitle("Activity")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    ShareLink(item: ActivityReport.current(status)) { Label("Share", systemImage: "square.and.arrow.up") }
+                        .disabled(status.lines.isEmpty)
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
         }
     }
 }

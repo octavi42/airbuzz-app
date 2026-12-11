@@ -1,9 +1,9 @@
 #include "ab_session.h"
 #include "ab_settings.h"
+#include "ab_diagnosis.h"
 #include "xp/coap/gg_coap.h"
 #include "xp/common/gg_buffer.h"
 #include "xp/common/gg_logging.h"
-#include "xp/common/gg_memory.h"
 #include "xp/common/gg_threads.h"
 #include "xp/common/gg_timer.h"
 #include "xp/loop/gg_loop.h"
@@ -17,15 +17,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-/* The pinned Apple port omits freeing the opaque wrapper. CMake renames
- * its destructor so this adapter can complete ownership cleanup. */
-void AB_GG_Semaphore_DestroyStorage(GG_Semaphore* semaphore);
-void GG_Semaphore_Destroy(GG_Semaphore* semaphore) {
-    if (!semaphore) return;
-    AB_GG_Semaphore_DestroyStorage(semaphore);
-    GG_FreeMemory(semaphore);
-}
-#define HANDSHAKE_RETRY_MS 6000
 #define MAX_HANDSHAKE_ATTEMPTS 2
 #define LOST_HANDSHAKE_RACE (-1)
 #define RESTORE_MS 1500
@@ -59,7 +50,9 @@ struct AB_Session {
     Phase phase;
     int original, target, result, reply;
     const char* message;
-    unsigned operation_ms, handoff_ms, request_ms;
+    unsigned operation_ms, handoff_ms, request_ms, handshake_ms;
+    AB_Handshake seen; /* summed over every handshake attempt */
+    char diagnosis[96];
     uint64_t deadline, handoff_deadline, pause_deadline, request_deadline, handshake_deadline;
 };
 static pthread_once_t module_once = PTHREAD_ONCE_INIT;
@@ -115,7 +108,10 @@ static void stack_event(GG_EventListener* _self, const GG_Event* event) {
     AB_Session* s = GG_SELF(AB_Session, GG_EventListener);
     if (event->type != GG_EVENT_TYPE_STACK_EVENT_FORWARD) return;
     const GG_Event* forwarded = ((const GG_StackForwardEvent*)event)->forwarded;
-    if (forwarded->type == GG_EVENT_TYPE_GATTLINK_SESSION_READY) s->gatt_open = true;
+    if (forwarded->type == GG_EVENT_TYPE_GATTLINK_SESSION_READY) {
+        s->gatt_open = true;
+        if (s->phase == TLS) s->seen.link_opened = true;
+    }
     if (forwarded->type == GG_EVENT_TYPE_GATTLINK_SESSION_RESET) {
         /* Startup emits no reset event. Require this stack's own open anyway. */
         if (s->phase == HANDOFF && s->gatt_open) atomic_store(&s->muted, true);
@@ -128,6 +124,7 @@ static void stack_event(GG_EventListener* _self, const GG_Event* event) {
     if (s->connected) s->tls_error = false;
     if (status.state == GG_TLS_STATE_ERROR) {
         s->tls_error = true;
+        if (s->phase == TLS) { s->seen.tls_error = true; s->seen.tls_code = status.last_error; }
         if (s->phase == TLS && status.last_error == LOST_HANDSHAKE_RACE) {
             uint64_t expedited = now_ms() + 1500;
             if (expedited < s->handshake_deadline) s->handshake_deadline = expedited;
@@ -247,9 +244,15 @@ static void advance(AB_Session* s) {
 static void begin_handshake(AB_Session* s) {
     clear_stack(s);
     s->phase = TLS; ++s->attempts;
-    s->handshake_deadline = now_ms() + HANDSHAKE_RETRY_MS;
+    s->handshake_deadline = now_ms() + s->handshake_ms;
     log_line(s, s->attempts == 1 ? "Starting band handshake" : "Retrying band handshake");
     if (GG_FAILED(build_stack(s))) fail(s, AB_ERR_STACK, "Could not build band stack");
+}
+static void handshake_failed(AB_Session* s) {
+    int code;
+    const char* message = AB_Handshake_Explain(&s->seen, &code, s->diagnosis, sizeof(s->diagnosis));
+    log_line(s, s->diagnosis);
+    fail(s, code, message);
 }
 static void tick(GG_TimerListener* _self, GG_Timer* timer, uint32_t elapsed) {
     AB_Session* s = GG_SELF(AB_Session, GG_TimerListener);
@@ -267,7 +270,7 @@ static void tick(GG_TimerListener* _self, GG_Timer* timer, uint32_t elapsed) {
             if (s->connected) request(s, FIRST, 0, 0);
             else if (now >= s->handshake_deadline) {
                 if (s->attempts < MAX_HANDSHAKE_ATTEMPTS) begin_handshake(s);
-                else fail(s, s->tls_error ? AB_ERR_TLS : AB_ERR_TIMEOUT, "Band handshake timed out");
+                else handshake_failed(s);
             }
         } else if (s->tls_error) fail(s, AB_ERR_TLS, "Band authentication failed");
         else if (s->pending && now >= s->request_deadline) fail(s, AB_ERR_TIMEOUT, "Band request timed out");
@@ -298,7 +301,7 @@ AB_Session* AB_Session_Create(AB_SendFn send, AB_DoneFn done, AB_LogFn log, void
     if (!s) return NULL;
     s->send = send; s->done = done; s->log = log; s->context = context; s->packet_size = packet_size;
     atomic_init(&s->muted, false);
-    s->operation_ms = 22000; s->handoff_ms = 6000; s->request_ms = 3000; s->message = "Finished";
+    s->operation_ms = 22000; s->handoff_ms = 6000; s->request_ms = 3000; s->handshake_ms = 6000; s->message = "Finished";
     GG_SET_INTERFACE(s, AB_Session, GG_DataSink);
     GG_SET_INTERFACE(s, AB_Session, GG_TlsKeyResolver);
     GG_SET_INTERFACE(s, AB_Session, GG_EventListener);
@@ -341,6 +344,7 @@ typedef struct { AB_Session* session; size_t size; uint8_t bytes[]; } Packet;
 static void receive(void* context) {
     Packet* p = context;
     AB_Session* s = p->session;
+    if (s->phase == TLS) ++s->seen.packets;
     if (s->stack && !atomic_load(&s->muted) && s->phase != DONE) {
         GG_StaticBuffer buffer;
         GG_StaticBuffer_Init(&buffer, p->bytes, p->size);
@@ -382,10 +386,13 @@ void AB_Session_Destroy(AB_Session* s) {
     pthread_cond_destroy(&s->ready); pthread_mutex_destroy(&s->mutex); free(s);
 }
 #ifdef AB_TESTING
-void AB_Session_SetTimeouts(AB_Session* s, unsigned operation, unsigned handoff_ms, unsigned request_ms) {
-    if (!s || !handoff_ms || operation <= handoff_ms + RESTORE_MS || !request_ms) return;
+void AB_Session_SetTimeouts(AB_Session* s, unsigned operation, unsigned handoff_ms, unsigned request_ms,
+                            unsigned handshake_ms) {
+    if (!s || !handoff_ms || operation <= handoff_ms + RESTORE_MS || !request_ms || !handshake_ms) return;
     pthread_mutex_lock(&s->mutex);
-    if (!s->started) { s->operation_ms = operation; s->handoff_ms = handoff_ms; s->request_ms = request_ms; }
+    if (!s->started) {
+        s->operation_ms = operation; s->handoff_ms = handoff_ms; s->request_ms = request_ms; s->handshake_ms = handshake_ms;
+    }
     pthread_mutex_unlock(&s->mutex);
 }
 #endif

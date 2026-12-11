@@ -1,11 +1,6 @@
 import Foundation
 @preconcurrency import CoreBluetooth
 
-struct AirFailure: LocalizedError, Sendable {
-    let message: String
-    var errorDescription: String? { message }
-}
-
 final class RequestCancellation: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
@@ -135,7 +130,7 @@ final class AirLink: NSObject, @unchecked Sendable {
             let id = active!.id
             let timeout = DispatchWorkItem { [weak self] in
                 guard let self, self.active?.id == id, self.peripheral == nil else { return }
-                self.finish(.failure(AirFailure(message: "No Fitbit Air found. Keep the band nearby and try again.")))
+                self.finish(.failure(AirFailure.notFound))
             }
             scanDeadline = timeout
             queue.asyncAfter(deadline: .now() + 10, execute: timeout)
@@ -194,7 +189,7 @@ final class AirLink: NSObject, @unchecked Sendable {
         scanDeadline?.cancel()
         let timeout = DispatchWorkItem { [weak self] in
             guard let self, self.active?.id == id, !self.linkReady else { return }
-            self.finish(.failure(AirFailure(message: "No Fitbit Air found. Keep the band nearby and try again.")))
+            self.finish(.failure(AirFailure.notFound))
         }
         scanDeadline = timeout
         queue.asyncAfter(deadline: .now() + 15, execute: timeout)

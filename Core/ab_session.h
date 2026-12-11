@@ -29,8 +29,9 @@ void AB_Session_Abort(AB_Session*);
 int AB_Session_IsMuted(AB_Session*);
 void AB_Session_Destroy(AB_Session*);
 #ifdef AB_TESTING
-/* Whole deadline includes the reserved handoff interval. Set before Start. */
-void AB_Session_SetTimeouts(AB_Session*, unsigned, unsigned, unsigned);
+/* Operation, handoff, request and handshake-attempt times in ms. The whole
+ * deadline includes the reserved handoff interval. Set before Start. */
+void AB_Session_SetTimeouts(AB_Session*, unsigned, unsigned, unsigned, unsigned);
 #endif
 #ifdef __cplusplus
 }

@@ -57,7 +57,7 @@ extension AirLink: CBCentralManagerDelegate, CBPeripheralDelegate {
         guard band === peripheral else { return }
         if awaitingDisconnect { releaseConnection(); return }
         if active != nil {
-            finish(.failure(AirFailure(message: error?.localizedDescription ?? "Could not connect to Fitbit Air.")))
+            finish(.failure(AirFailure(message: error?.localizedDescription ?? "Could not connect to Fitbit Air.", kind: .unreachable)))
         } else {
             log("Band link failed: \(error?.localizedDescription ?? "unknown")")
             peripheral = nil
@@ -78,7 +78,7 @@ extension AirLink: CBCentralManagerDelegate, CBPeripheralDelegate {
             if let session {
                 AB_Session_LinkLost(session)
             } else {
-                finish(.failure(AirFailure(message: error?.localizedDescription ?? "The band disconnected.")))
+                finish(.failure(AirFailure(message: error?.localizedDescription ?? "The band disconnected.", kind: .unreachable)))
             }
         } else {
             // Pending connect: iOS reconnects when the band comes back.

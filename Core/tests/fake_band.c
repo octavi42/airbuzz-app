@@ -25,6 +25,7 @@ typedef struct {
     size_t packet_size;
     bool bad_identity, drop_after_post, partial_post;
     bool ignore_first, ack_only, restore_deadline, abort_after_post;
+    bool mute_tls; /* the link opens but no DTLS packet ever leaves the band */
 } BandConfig;
 
 typedef struct { char type; int value; double time; } BandEvent;
@@ -97,7 +98,7 @@ static void band_on_event(GG_EventListener* _self, const GG_Event* event) {
         band->reset_sent = false;
         band_event(band, 'G', 0);
     }
-    if (forwarded->type == GG_EVENT_TYPE_GATTLINK_SESSION_RESET) band->withholding = false;
+    if (forwarded->type == GG_EVENT_TYPE_GATTLINK_SESSION_RESET) band->withholding = band->config.mute_tls;
     if (forwarded->type != GG_EVENT_TYPE_TLS_STATE_CHANGE) return;
     GG_DtlsProtocolStatus status;
     GG_DtlsProtocol_GetStatus((GG_DtlsProtocol*)forwarded->source, &status);
@@ -199,7 +200,7 @@ static void band_monitor(FakeBand* band, BandFd* fd, int socket, bool control) {
 
 static void fake_band_run(BandConfig config, int transport, int control) {
     FakeBand band = {.config = config, .transport = transport, .control = control,
-                     .withholding = config.ignore_first};
+                     .withholding = config.ignore_first || config.mute_tls};
     assert(GG_Module_Initialize() == GG_SUCCESS);
     assert(GG_LogManager_Configure("plist:.level=WARNING") == GG_SUCCESS);
     assert(GG_Loop_Create(&band.loop) == GG_SUCCESS);

@@ -24,7 +24,8 @@ set_source_files_properties(
     DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Vendor/golden-gate/xp/common"
     PROPERTIES COMPILE_DEFINITIONS "GG_Semaphore_Destroy=AB_GG_Semaphore_DestroyStorage")
 find_package(Threads REQUIRED)
-add_library(ab_core STATIC Core/ab_session.c Core/ab_settings.c)
+add_library(ab_core STATIC Core/ab_session.c Core/ab_settings.c Core/ab_diagnosis.c
+    Core/ab_gg_shim.c)
 target_include_directories(ab_core PUBLIC Core)
 target_link_libraries(ab_core PUBLIC gg-runtime Threads::Threads)
 target_compile_options(ab_core PRIVATE -Wall -Wextra -Werror)

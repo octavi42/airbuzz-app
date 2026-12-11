@@ -59,6 +59,31 @@ check(!BuzzMode.allCases.map(\.rawValue).contains("same"), "Same mode is gone (i
 let result: Any = try await BuzzMyAirIntent().perform()
 check(!(result is any ProvidesDialog), "Buzz My Air returns no dialog")
 
+// An automation that throws shows a failure banner on every notification.
+// A band that is away must stay quiet; a real fault must still be reported.
+func buzzThrows(_ failure: AirFailure) async -> Bool {
+    AirLink.failure = failure
+    defer { AirLink.failure = nil }
+    do { _ = try await BuzzMyAirIntent().perform() } catch { return true }
+    return false
+}
+check(await buzzThrows(.notFound) == false, "Buzz My Air stays quiet when no band is found")
+check(await buzzThrows(AirFailure(message: "The band disconnected.", kind: .unreachable)) == false, "quiet when the band drops before the session")
+check(await buzzThrows(AirFailure(message: "Turn on Bluetooth to reach your Fitbit Air.")), "Bluetooth off is still an error")
+check(await buzzThrows(AirFailure(message: "Band did not answer")), "a band that is connected but silent is still an error")
+check(AirFailure(message: "x").kind == .other, "failures are loud unless marked unreachable")
+
+// The shared Activity log names the build and the phone, then the lines in order.
+let report = ActivityReport.text(lines: ["10:00:01  +0 ms  Starting band handshake", "10:00:13  +12010 ms  Handshake failed: 0 packets from band, link not opened, no TLS error"],
+                                 result: "Band did not answer", version: "1.1", build: "11", system: "iOS 27.2", device: "iPhone18,1")
+let reportLines = report.components(separatedBy: "\n")
+check(reportLines.first == "AirBuzz 1.1 (11)", "report: starts with the version and build")
+check(reportLines.dropFirst().first == "iPhone18,1, iOS 27.2", "report: names the phone and iOS")
+check(reportLines.contains("Last result: Band did not answer"), "report: carries the last result")
+check(reportLines.suffix(2).first?.hasSuffix("Starting band handshake") == true && reportLines.last?.contains("0 packets from band") == true, "report: lines oldest first")
+check(ActivityReport.text(lines: [], result: nil, version: "1.1", build: "11", system: "iOS 27.2", device: "iPhone18,1").hasSuffix("No activity yet"), "report: says when the log is empty")
+check(!report.contains("\u{2014}"), "report: no em dash")
+
 if failures > 0 {
     print("\(failures) logic check(s) failed")
     exit(1)

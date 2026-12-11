@@ -59,8 +59,14 @@ struct BuzzMyAirIntent: AppIntent {
     @Parameter(title: "Vibration") var mode: BuzzMode?
 
     /// No dialog: Shortcuts would show it as a banner on every notification that runs the automation.
+    /// A band that is away (charging, left at home) is not an error here: a thrown error
+    /// shows a failure banner on every notification. Other failures still throw.
     func perform() async throws -> some IntentResult {
-        _ = try await AirLink.shared.buzz(mode ?? .saved)
+        do {
+            _ = try await AirLink.shared.buzz(mode ?? .saved)
+        } catch let failure as AirFailure where failure.kind == .unreachable {
+            return .result()
+        }
         return .result()
     }
 }
