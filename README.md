@@ -60,6 +60,10 @@ That builds the C core for macOS and iOS, runs the fake-band loopback tests unde
 | `Vendor/golden-gate/` | Pinned Golden Gate core with mbedTLS 2.28 (Apache 2.0) |
 | `scripts/` | `check.sh` (the full gate) and `build-core.sh` |
 
+## Copyright
+
+Copyright © 2026 Octavian Cristea. All rights reserved. See the [copyright notice](COPYRIGHT.md) for details and third-party licenses.
+
 ## Disclaimer
 
 AirBuzz is an independent project. It is not affiliated with or endorsed by Google or Fitbit. Golden Gate is distributed under Apache 2.0. See its [license](Vendor/golden-gate/LICENSE) and [notice](Vendor/golden-gate/NOTICE).
